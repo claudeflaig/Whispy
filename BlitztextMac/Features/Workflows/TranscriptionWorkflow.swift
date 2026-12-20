@@ -519,7 +519,10 @@ final class TranscriptionWorkflow: Workflow {
         recordingDuration: TimeInterval,
         stopTime: Date
     ) {
-        let cleaned = TranscriptionQualityService.cleanedTranscript(text)
+        let cleaned = TermCorrectionService.corrected(
+            TranscriptionQualityService.cleanedTranscript(text),
+            terms: customTerms
+        )
         guard !TranscriptionQualityService.isLikelyArtifact(cleaned, recordingDuration: recordingDuration) else {
             transcriptionLogger.info(
                 "Transcription rejected short artifact after \(elapsedMilliseconds(since: stopTime)) ms"

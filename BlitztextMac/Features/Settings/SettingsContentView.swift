@@ -714,7 +714,7 @@ struct CustomizeSettingsView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(CohereTranscriptionService.displayName) · Beta")
                     .font(.raycast(size: 11.5, weight: .semibold))
-                Text("Open-Source-Modell (Apache 2.0) mit sehr guter deutscher Erkennung. Läuft lokal auf der Neural Engine und transkribiert nach dem Sprechen, ohne Live-Vorschau. Eigene Begriffe werden nicht berücksichtigt.")
+                Text("Open-Source-Modell (Apache 2.0) mit sehr guter deutscher Erkennung. Läuft lokal auf der Neural Engine und transkribiert nach dem Sprechen, ohne Live-Vorschau. Eigennamen werden danach anhand des Klangs korrigiert.")
                     .font(.raycast(size: 10.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1130,6 +1130,11 @@ struct CustomizeSettingsView: View {
             // MARK: Eigennamen
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: "Eigennamen")
+
+                Text("Whispy schreibt diese Begriffe so, wie du sie hier erfasst. Klingt ein erkanntes Wort gleich und ist ähnlich geschrieben, wird es nach dem Diktat ersetzt, mit jeder Engine.")
+                    .font(.raycast(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 // Term chips
                 if !appState.textImprovementSettings.customTerms.isEmpty {
