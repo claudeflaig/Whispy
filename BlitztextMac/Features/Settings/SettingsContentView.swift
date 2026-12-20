@@ -705,6 +705,52 @@ struct CustomizeSettingsView: View {
         LocalTranscriptionService.modelOptions()
     }
 
+    @ViewBuilder
+    private var cohereEngineSection: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: appState.cohereModelIsInstalled ? "checkmark.circle.fill" : "arrow.down.circle.fill")
+                .font(.raycast(size: 13, weight: .semibold))
+                .foregroundStyle(appState.cohereModelIsInstalled ? .green : .blue)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(CohereTranscriptionService.displayName) · Beta")
+                    .font(.raycast(size: 11.5, weight: .semibold))
+                Text("Open-Source-Modell (Apache 2.0) mit sehr guter deutscher Erkennung. Läuft lokal auf der Neural Engine und transkribiert nach dem Sprechen, ohne Live-Vorschau. Eigene Begriffe werden nicht berücksichtigt.")
+                    .font(.raycast(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(10)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+        if let progress = appState.localModelDownloadProgress {
+            VStack(alignment: .leading, spacing: 4) {
+                ProgressView(value: progress)
+                Text(appState.localModelDownloadStatusText ?? "Modell wird geladen...")
+                    .font(.raycast(size: 10.5))
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            HStack(spacing: 10) {
+                Button(appState.localModelDownloadButtonTitle) {
+                    appState.installCohereModel()
+                }
+                .controlSize(.small)
+                .disabled(appState.cohereModelIsInstalled)
+
+                Link("Modellseite", destination: CohereTranscriptionService.modelPageURL)
+                    .font(.raycast(size: 10.5, weight: .medium))
+            }
+        }
+
+        if let errorText = appState.localModelDownloadErrorText {
+            Text(errorText)
+                .font(.raycast(size: 10.5))
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
 
@@ -721,6 +767,11 @@ struct CustomizeSettingsView: View {
                            appState.effectiveLocalTranscriptionEngine == .whisperKit,
                            !appState.selectedLocalModelIsInstalled {
                             appState.installSelectedLocalModel()
+                        }
+                        if newValue,
+                           appState.effectiveLocalTranscriptionEngine == .cohere,
+                           !appState.cohereModelIsInstalled {
+                            appState.installCohereModel()
                         }
                     }
 
@@ -757,6 +808,8 @@ struct CustomizeSettingsView: View {
                     }
                     .padding(10)
                     .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } else if appState.effectiveLocalTranscriptionEngine == .cohere {
+                    cohereEngineSection
                 } else {
                     HStack(spacing: 6) {
                         Image(systemName: appState.selectedLocalModelIsInstalled ? "checkmark.circle.fill" : "arrow.down.circle.fill")

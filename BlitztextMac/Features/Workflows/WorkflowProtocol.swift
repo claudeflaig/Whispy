@@ -296,6 +296,7 @@ struct DictationHistoryEntry: Codable, Identifiable, Hashable {
 enum LocalTranscriptionEngine: String, Codable, CaseIterable, Identifiable {
     case appleSpeech
     case whisperKit
+    case cohere
 
     var id: String { rawValue }
 
@@ -303,6 +304,7 @@ enum LocalTranscriptionEngine: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .appleSpeech: return "Apple Speech"
         case .whisperKit: return "WhisperKit"
+        case .cohere: return "Cohere (Beta)"
         }
     }
 
@@ -310,6 +312,7 @@ enum LocalTranscriptionEngine: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .appleSpeech: return "Live, lokal und von macOS verwaltet"
         case .whisperKit: return "Lokales Whisper-Modell"
+        case .cohere: return "Cohere Transcribe 2 Nano, lokal auf der Neural Engine"
         }
     }
 }
@@ -435,6 +438,7 @@ enum TranscriptionBackend: String, Codable {
     case remote
     case local
     case appleSpeech
+    case cohere
 }
 
 // MARK: - Workflow Settings

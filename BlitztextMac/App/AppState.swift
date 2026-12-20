@@ -103,6 +103,10 @@ final class AppState {
 
     private func scheduleAppleSpeechPrewarm() {
         applePrewarmRequestTask?.cancel()
+        if effectiveLocalTranscriptionEngine == .cohere, CohereTranscriptionService.isModelInstalled {
+            // Loading compiles the model for the Neural Engine once; do it before the first dictation.
+            Task { try? await CohereTranscriptionService.shared.prepare() }
+        }
         guard effectiveLocalTranscriptionEngine == .appleSpeech else { return }
 
         let language = transcriptionSettings.language
@@ -149,6 +153,10 @@ final class AppState {
                 return LocalTranscriptionService.isModelInstalled(modelName)
                     ? "WhisperKit: \(LocalTranscriptionModel.displayName(for: modelName))."
                     : "Lokales WhisperKit-Modell fehlt."
+            case .cohere:
+                return CohereTranscriptionService.isModelInstalled
+                    ? "\(CohereTranscriptionService.displayName) · On-Device."
+                    : "Cohere-Modell fehlt."
             }
         case .textImprover, .dampfAblassen, .emojiText:
             return type.subtitle
@@ -156,7 +164,7 @@ final class AppState {
     }
 
     var availableLocalTranscriptionEngines: [LocalTranscriptionEngine] {
-        AppleSpeechSessionFactory.isAvailable ? [.appleSpeech, .whisperKit] : [.whisperKit]
+        AppleSpeechSessionFactory.isAvailable ? [.appleSpeech, .whisperKit, .cohere] : [.whisperKit, .cohere]
     }
 
     var effectiveLocalTranscriptionEngine: LocalTranscriptionEngine {
@@ -171,6 +179,7 @@ final class AppState {
         switch effectiveLocalTranscriptionEngine {
         case .appleSpeech: return "Apple Speech · Live"
         case .whisperKit: return selectedLocalModelDisplayName
+        case .cohere: return CohereTranscriptionService.displayName
         }
     }
 
@@ -194,8 +203,17 @@ final class AppState {
         localModelDownloadProgress != nil
     }
 
+    var cohereModelIsInstalled: Bool {
+        CohereTranscriptionService.isModelInstalled
+    }
+
     var localModelDownloadButtonTitle: String {
-        selectedLocalModelIsInstalled
+        if effectiveLocalTranscriptionEngine == .cohere {
+            return cohereModelIsInstalled
+                ? "\(CohereTranscriptionService.displayName) ist installiert"
+                : "\(CohereTranscriptionService.displayName) installieren (ca. 570 MB)"
+        }
+        return selectedLocalModelIsInstalled
             ? "\(LocalTranscriptionModel.displayName(for: selectedLocalModelName)) ist installiert"
             : "\(LocalTranscriptionModel.displayName(for: selectedLocalModelName)) installieren"
     }
@@ -241,7 +259,7 @@ final class AppState {
                 type: .localTranscription,
                 customTerms: textImprovementSettings.customTerms,
                 language: transcriptionSettings.language,
-                backend: effectiveLocalTranscriptionEngine == .appleSpeech ? .appleSpeech : .local,
+                backend: localTranscriptionBackend,
                 localModelName: selectedLocalModelName
             )
             configureWorkflowHandlers(workflow)
@@ -287,11 +305,20 @@ final class AppState {
             switch effectiveLocalTranscriptionEngine {
             case .appleSpeech: return AppleSpeechSessionFactory.isAvailable
             case .whisperKit: return selectedLocalModelIsInstalled
+            case .cohere: return cohereModelIsInstalled
             }
         case .transcription:
             return KeychainService.isConfigured
         case .textImprover, .dampfAblassen, .emojiText:
             return KeychainService.isConfigured
+        }
+    }
+
+    private var localTranscriptionBackend: TranscriptionBackend {
+        switch effectiveLocalTranscriptionEngine {
+        case .appleSpeech: return .appleSpeech
+        case .whisperKit: return .local
+        case .cohere: return .cohere
         }
     }
 
@@ -328,6 +355,9 @@ final class AppState {
            !selectedLocalModelIsInstalled {
             installSelectedLocalModel()
         }
+        if effectiveLocalTranscriptionEngine == .cohere, !cohereModelIsInstalled {
+            installCohereModel()
+        }
     }
 
     func installSelectedLocalModel() {
@@ -358,6 +388,35 @@ final class AppState {
                 localModelDownloadErrorText = nil
 
                 try? await LocalTranscriptionService.shared.prepare(modelName: modelName)
+            } catch {
+                localModelDownloadProgress = nil
+                localModelDownloadStatusText = nil
+                localModelDownloadErrorText = error.localizedDescription
+            }
+        }
+    }
+
+    func installCohereModel() {
+        guard !isDownloadingLocalModel else { return }
+
+        localModelDownloadProgress = 0
+        localModelDownloadStatusText = "Download startet..."
+        localModelDownloadErrorText = nil
+
+        Task {
+            do {
+                try await CohereTranscriptionService.shared.downloadAndInstall { [weak self] progress in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.localModelDownloadProgress != nil else { return }
+                        self.localModelDownloadProgress = progress
+                        self.localModelDownloadStatusText = "Download \(Int(progress * 100)) %"
+                    }
+                }
+                localModelDownloadStatusText = "\(CohereTranscriptionService.displayName) wird vorbereitet..."
+                try? await CohereTranscriptionService.shared.prepare()
+                localModelDownloadProgress = nil
+                localModelDownloadStatusText = "\(CohereTranscriptionService.displayName) ist installiert."
+                localModelDownloadErrorText = nil
             } catch {
                 localModelDownloadProgress = nil
                 localModelDownloadStatusText = nil

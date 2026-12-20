@@ -463,7 +463,7 @@ final class TranscriptionWorkflow: Workflow {
             return
         }
 
-        phase = .running(backend == .local ? "Wird lokal transkribiert ..." : "Wird transkribiert ...")
+        phase = .running(backend == .local || backend == .cohere ? "Wird lokal transkribiert ..." : "Wird transkribiert ...")
         let recordingDuration = recorder.lastRecordingDuration
         let vocabularyHints = recordingDuration >= 0.9 ? customTerms : []
         let requestLanguage = language
@@ -490,6 +490,11 @@ final class TranscriptionWorkflow: Workflow {
                         audioURL: url,
                         language: requestLanguage,
                         modelName: localModelName
+                    )
+                case .cohere:
+                    text = try await CohereTranscriptionService.shared.transcribe(
+                        audioURL: url,
+                        language: requestLanguage
                     )
                 case .appleSpeech:
                     throw AppleSpeechTranscriptionError.unavailable
